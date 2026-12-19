@@ -2,8 +2,6 @@ use std::collections::HashMap;
 use anyhow::{anyhow, Result};
 use serde_json::{Map, Value};
 
-use crate::models::execution_context::ExecutionContext;
-
 // ------------------------------------
 // Read a JSON path
 // Supports $.user.id and $.users[0].id
@@ -11,7 +9,7 @@ use crate::models::execution_context::ExecutionContext;
 
 pub fn get_path(data: &Value, path: &str) -> Result<Value> {
     let path = path
-        .strip_prefix("$.")
+        .strip_prefix("${")
         .ok_or_else(|| anyhow!("Invalid path: {}", path))?;
 
     let parts = parse_path(path)?;
@@ -170,7 +168,7 @@ pub fn restore_path(
 
 pub fn resolve_value(
     value: &Value,
-    context: &ExecutionContext,
+    context: &Value,
 ) -> Result<Value> {
     match value {
         Value::String(input) => resolve_string_value(input, context),
@@ -204,7 +202,7 @@ pub fn resolve_value(
 
 fn resolve_string_value(
     input: &str,
-    context: &ExecutionContext,
+    context: &Value,
 ) -> Result<Value> {
     // Exact runtime reference preserves JSON type.
     if input.starts_with("$.") {
@@ -265,7 +263,7 @@ fn value_to_string(value: &Value) -> String {
 
 pub fn resolve_string(
     input: &str,
-    context: &ExecutionContext,
+    context: &Value,
 ) -> Result<String> {
     let value = resolve_value(
         &Value::String(input.to_string()),
@@ -320,7 +318,7 @@ fn parse_path(path: &str) -> Result<Vec<PathPart>> {
 
 pub fn resolve_map(
     source: &HashMap<String, Value>,
-    context: &ExecutionContext,
+    context: &Value,
 ) -> Result<HashMap<String, String>> {
     let mut result = HashMap::new();
 

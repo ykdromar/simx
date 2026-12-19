@@ -1,10 +1,11 @@
 use anyhow::anyhow;
 use crate::models::execution_context::ExecutionContext;
 use crate::models::workflow::ExecutionCondition;
-use crate::services::resolver::{get_path, resolve_value};
+use crate::services::resolver::{get_path, resolve_string, resolve_value};
 
 pub fn evaluate_condition(condition: &ExecutionCondition, context: &ExecutionContext, ) -> anyhow::Result<bool> {
-    let actual = get_path(&context.data, &condition.path);
+    let resolved_path = resolve_string(&condition.path,&context.data)?;
+    let actual = get_path(&context.data, resolved_path.as_str());
 
     match condition.operator.as_str() {
         "exists" => Ok(actual.is_ok()),
@@ -23,7 +24,7 @@ pub fn evaluate_condition(condition: &ExecutionCondition, context: &ExecutionCon
 
             let expected = resolve_value(
                 expected,
-                context,
+                &context.data,
             )?;
 
             Ok(actual == expected)
@@ -41,7 +42,7 @@ pub fn evaluate_condition(condition: &ExecutionCondition, context: &ExecutionCon
 
             let expected = resolve_value(
                 expected,
-                context,
+                &context.data,
             )?;
 
             Ok(actual != expected)

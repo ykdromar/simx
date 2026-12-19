@@ -120,7 +120,7 @@ async fn execute_http_step(workflow: &Workflow, step: &WorkflowStep, context: &m
 
     let step_id = match &step.step_id {
         Some(expression) => {
-            resolve_string(expression, context)?
+            resolve_string(expression, &context.data)?
         }
         None => step.name.clone(),
     };
@@ -131,17 +131,17 @@ async fn execute_http_step(workflow: &Workflow, step: &WorkflowStep, context: &m
 
     let url = resolve_string(
         &config.url,
-        context,
+        &context.data,
     )?;
 
     let headers = if let Some(headers) = &config.headers {
-        Some(resolve_map(headers, context)?)
+        Some(resolve_map(headers, &context.data)?)
     } else {
         None
     };
 
     let query_params = if let Some(params) = &config.query_params {
-        Some(resolve_map(params, context)?)
+        Some(resolve_map(params, &context.data)?)
     } else {
         None
     };
@@ -149,7 +149,7 @@ async fn execute_http_step(workflow: &Workflow, step: &WorkflowStep, context: &m
     let body = if let Some(template) = &config.request_body {
         Some(resolve_value(
             template,
-            context,
+            &context.data,
         )?)
     } else {
         None
@@ -178,9 +178,10 @@ async fn execute_http_step(workflow: &Workflow, step: &WorkflowStep, context: &m
             };
             // log_response(&response_record);
             if let Some(response_path) = &config.response_path {
+                let resolved_path = resolve_string(response_path,&context.data)?;
                 set_path(
                     &mut context.data,
-                    response_path,
+                    resolved_path.as_str(),
                     response.body.clone(),
                 )?;
             }

@@ -7,7 +7,6 @@ use crate::models::api::ApiCallRecord;
 pub struct ExecutionContext {
     pub run_id: String,
     pub workflow_id: String,
-    pub variables: Value,
     pub data: Value,
     pub status: RunStatus,
     pub current_step_id: Option<String>,
@@ -19,13 +18,17 @@ impl ExecutionContext {
         run_id: String,
         workflow_id: String,
         variables: Value,
-        data: Value,
+        inputs: Value,
     ) -> Self {
+
+        let mut data = serde_json::Map::new();
+        data.insert("variables".into(), variables);
+        data.insert("inputs".into(), inputs);
+
         Self {
             run_id,
             workflow_id,
-            variables,
-            data,
+            data: Value::Object(data),
             status: RunStatus::Running,
             current_step_id: None,
             api_calls: Vec::new(),
