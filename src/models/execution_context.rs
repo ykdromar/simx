@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Value,Map};
 use crate::enums::run_state::RunStatus;
 use crate::models::api::ApiCallRecord;
 
@@ -21,7 +21,7 @@ impl ExecutionContext {
         inputs: Value,
     ) -> Self {
 
-        let mut data = serde_json::Map::new();
+        let mut data = Map::new();
         data.insert("variables".into(), variables);
         data.insert("inputs".into(), inputs);
 

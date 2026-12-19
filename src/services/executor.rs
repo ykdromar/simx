@@ -1,9 +1,11 @@
+use std::collections::HashMap;
 use crate::enums::run_state::RunStatus;
 use crate::models::api::{ApiCallRecord, ApiRequestRecord, ApiResponseRecord};
 use crate::models::execution_context::ExecutionContext;
 use crate::models::workflow::{Workflow, WorkflowStep};
-use crate::services::resolver::{resolve_string, resolve_value, resolve_map, get_path, set_path, remove_path};
+use crate::services::resolver::{get_value, render_template, resolve_json_template, set_value, value_to_string};
 use anyhow::{anyhow, Result};
+use serde_json::Value;
 use crate::api_client::api_client::{ApiClient, ApiResponse};
 use crate::services::condition_evaluator::evaluate_condition;
 use crate::logger::output::{log_step_failure, log_step_start, log_step_success};
@@ -43,9 +45,10 @@ async fn execute_step(workflow: &Workflow, step: &WorkflowStep, context: &mut Ex
     }
 
     if let Some(iterator_path) = &step.for_each {
-        let items = get_path(
+        let resolved_path = render_template(&context.data,iterator_path)?;
+        let items = get_value(
             &context.data,
-            iterator_path,
+            resolved_path.as_str(),
         )?;
 
         let items = items
@@ -61,7 +64,7 @@ async fn execute_step(workflow: &Workflow, step: &WorkflowStep, context: &mut Ex
         let variable = step.r#as.as_deref().unwrap_or("item");
 
         for (index,item) in items.into_iter().enumerate() {
-            set_path(
+            set_value(
                 &mut context.data,
                 &format!("$.{}", variable),
                 item,
@@ -93,7 +96,7 @@ async fn execute_step(workflow: &Workflow, step: &WorkflowStep, context: &mut Ex
                 }
             }
         }
-        remove_path(&mut context.data, &format!("$.{}", variable))?;
+        set_value(&mut context.data, &format!("$.{}", variable),Value::Null)?;
     }else {
         let start = log_step_start(&step.name, None);
         match execute_http_step(workflow,step, context, api_client).await{
@@ -120,7 +123,7 @@ async fn execute_http_step(workflow: &Workflow, step: &WorkflowStep, context: &m
 
     let step_id = match &step.step_id {
         Some(expression) => {
-            resolve_string(expression, &context.data)?
+            render_template(&context.data, expression)?
         }
         None => step.name.clone(),
     };
@@ -129,28 +132,32 @@ async fn execute_http_step(workflow: &Workflow, step: &WorkflowStep, context: &m
 
     let method = config.method.to_uppercase();
 
-    let url = resolve_string(
-        &config.url,
-        &context.data,
-    )?;
+    let url = render_template(&context.data, &config.url)?;
 
     let headers = if let Some(headers) = &config.headers {
-        Some(resolve_map(headers, &context.data)?)
+        let mut headers_map = HashMap::new();
+        for (key, value) in headers {
+            let value = resolve_json_template(&context.data, &value)?;
+            headers_map.insert (key.clone(), value_to_string(&value));
+        }
+        Some(headers_map)
     } else {
         None
     };
 
     let query_params = if let Some(params) = &config.query_params {
-        Some(resolve_map(params, &context.data)?)
+        let mut params_map = HashMap::new();
+        for (key, value) in params {
+            let value = resolve_json_template(&context.data, &value)?;
+            params_map.insert (key.clone(), value_to_string(&value));
+        }
+        Some(params_map)
     } else {
         None
     };
 
     let body = if let Some(template) = &config.request_body {
-        Some(resolve_value(
-            template,
-            &context.data,
-        )?)
+        Some(resolve_json_template(&context.data, &template)?)
     } else {
         None
     };
@@ -178,8 +185,8 @@ async fn execute_http_step(workflow: &Workflow, step: &WorkflowStep, context: &m
             };
             // log_response(&response_record);
             if let Some(response_path) = &config.response_path {
-                let resolved_path = resolve_string(response_path,&context.data)?;
-                set_path(
+                let resolved_path = render_template(&context.data, &response_path)?;
+                set_value(
                     &mut context.data,
                     resolved_path.as_str(),
                     response.body.clone(),

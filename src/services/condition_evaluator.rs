@@ -1,11 +1,11 @@
 use anyhow::anyhow;
 use crate::models::execution_context::ExecutionContext;
 use crate::models::workflow::ExecutionCondition;
-use crate::services::resolver::{get_path, resolve_string, resolve_value};
+use crate::services::resolver::{get_value, render_template, resolve_json_template};
 
 pub fn evaluate_condition(condition: &ExecutionCondition, context: &ExecutionContext, ) -> anyhow::Result<bool> {
-    let resolved_path = resolve_string(&condition.path,&context.data)?;
-    let actual = get_path(&context.data, resolved_path.as_str());
+    let resolved_path = render_template(&context.data,&condition.path)?;
+    let actual = get_value(&context.data, &resolved_path);
 
     match condition.operator.as_str() {
         "exists" => Ok(actual.is_ok()),
@@ -22,9 +22,9 @@ pub fn evaluate_condition(condition: &ExecutionCondition, context: &ExecutionCon
                     anyhow!("execute-if equals requires value")
                 })?;
 
-            let expected = resolve_value(
-                expected,
+            let expected = resolve_json_template(
                 &context.data,
+                expected,
             )?;
 
             Ok(actual == expected)
@@ -40,7 +40,7 @@ pub fn evaluate_condition(condition: &ExecutionCondition, context: &ExecutionCon
                     anyhow!("execute-if not_equals requires value")
                 })?;
 
-            let expected = resolve_value(
+            let expected = resolve_json_template(
                 expected,
                 &context.data,
             )?;

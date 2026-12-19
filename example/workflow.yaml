@@ -11,17 +11,17 @@ variables:
 steps:
   # Step 1: Fetch a user
   - name: get-user
-    step_id: get-user-${$.userId}
+    step_id: "get-user-${inputs.userId}"
     config:
       method: GET
-      url: "${variables.base_url}/users/${$.userId}"
+      url: "${variables.base_url}/users/${inputs.userId}"
       headers:
         Accept: application/json
       response_path: "$.userResponse"
 
   # Step 2: Fetch posts belonging to that user
   - name: get-posts
-    step_id: get-posts-${$.userId}
+    step_id: get-posts-${inputs.userId}
     execute-if:
       path: "$.userResponse.id"
       operator: exists
@@ -29,65 +29,22 @@ steps:
       method: GET
       url: "${variables.base_url}/posts"
       query_params:
-        userId: "$.userId"
+        userId: "$.inputs.userId"
       headers:
         Accept: application/json
-      response_path: "$.posts"
+      response_path: "$.${inputs.userId}.posts"
 
   # Step 3: Fetch each post individually
   - name: get-post-details
-    step_id: "post-${$.post.id}"
-    for-each: "$.posts"
+    step_id: "post-${post.id}"
+    execute-if:
+      path: "$.${inputs.userId}.posts"
+      operator: exists
+    for-each: "$.${inputs.userId}.posts"
     as: "post"
     config:
       method: GET
-      url: "${variables.base_url}/posts/${$.post.id}"
+      url: "${variables.base_url}/posts/${post.id}"
       headers:
         Accept: application/json
-      response_path: "$.postDetails"
-
-  # Step 4: Fetch comments for a selected post
-  - name: get-comments
-    step_id: comments-${$.postId}
-    execute-if:
-      path: "$.postDetails.id"
-      operator: exists
-    config:
-      method: GET
-      url: "${variables.base_url}/posts/${$.postId}/comments"
-      headers:
-        Accept: application/json
-      response_path: "$.comments"
-
-  # Step 5: Create a new post
-  - name: create-post
-    step_id: create-post
-    config:
-      method: POST
-      url: "${variables.base_url}/posts"
-      headers:
-        Content-Type: application/json
-        Accept: application/json
-      request_template:
-        title: "$.newPost.title"
-        body: "$.newPost.body"
-        userId: "$.userId"
-      response_path: "$.createdPost"
-
-  # Step 6: Update the created post
-  - name: update-post
-    step_id: update-post-${$.createdPost.id}
-    execute-if:
-      path: "$.createdPost.id"
-      operator: exists
-    config:
-      method: PUT
-      url: "${variables.base_url}/posts/${$.createdPost.id}"
-      headers:
-        Content-Type: application/json
-      request_template:
-        id: "$.createdPost.id"
-        title: "$.newPost.title"
-        body: "$.newPost.body"
-        userId: "5000"
-      response_path: "$.updatedPost"
+      response_path: "$.postDetails.[${post.id}]"
