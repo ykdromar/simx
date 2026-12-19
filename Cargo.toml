@@ -1,6 +1,6 @@
 [package]
 name = "simx"
-version = "0.1.2"
+version = "0.1.3"
 edition = "2024"
 description = "SIMX - YAML-driven HTTP workflow engine"
 repository = "https://github.com/ykdromar/simx"
