@@ -8,7 +8,7 @@ SIMX is a command-line HTTP workflow runner. It reads a workflow definition from
 - Runtime value references and workflow variables in request configuration.
 - Conditional steps and iteration over arrays in runtime data.
 - Optional JSON execution snapshots under `~/.simx/executions/`.
-- Console output for workflow progress, requests, responses, and run summaries.
+- Console output for workflow progress and run summaries.
 
 ## Requirements
 
@@ -57,7 +57,7 @@ After installation, run the same files with:
 simx example/workflow.yaml example/input.json
 ```
 
-Use `simx --help` for usage and `simx --version` to print the version. The CLI currently has no flags for selecting individual steps or overriding workflow/input values. Errors reading or parsing either file, resolving a reference, or making/parsing an HTTP request are reported and produce a failed command.
+Use `simx --help` for usage and `simx --version` to print the version. The CLI currently has no flags for selecting individual steps or overriding workflow/input values. Errors reading or parsing either file, resolving a reference, or completing an HTTP request are reported and produce a failed command.
 
 ## Workflow format
 
@@ -95,7 +95,7 @@ steps:
   - name: fetch-user
     config:
       method: GET
-      url: "${variables.base_url}/users/${$.userId}"
+      url: "${variables.base_url}/users/${inputs.userId}"
       headers:
         Accept: application/json
       response_path: "$.user"
@@ -110,9 +110,9 @@ steps:
       headers:
         Content-Type: application/json
       request_body:
-        title: "$.newPost.title"
-        body: "$.newPost.body"
-        userId: "$.userId"
+        title: "$.inputs.newPost.title"
+        body: "$.inputs.newPost.body"
+        userId: "$.inputs.userId"
       response_path: "$.createdPost"
 ```
 
@@ -132,13 +132,13 @@ The checked-in [example/workflow.yaml](example/workflow.yaml) and [example/input
 
 ## Runtime references
 
-Runtime data is the JSON object loaded from the input file and updated as steps return responses. Paths start with `$.` and support object fields and array indexes, for example `$.user.id` and `$.users[0].id`.
+Runtime data contains workflow variables at `$.variables`, input JSON at `$.inputs`, and step results wherever `response_path` stores them. Paths start with `$.` and support object fields and array indexes, for example `$.inputs.userId` and `$.inputs.users[0].id`.
 
 - Use a path by itself, such as `$.userId`, to preserve its JSON value and type.
-- Embed a runtime path in a string as `${$.userId}`. Interpolated values become text, suitable for URLs and step IDs.
+- Embed a runtime path in a string without the leading `$`, as `${inputs.userId}`. Interpolated values become text, suitable for URLs and step IDs.
 - Reference workflow variables in interpolated strings with `${variables.base_url}`.
 - References also resolve inside nested request body values, headers, and query parameters.
-- A step's `response_path` stores the response body at that runtime path. Object paths are created as needed; writing to an array index is unsupported.
+- A step's `response_path` stores the response body at that runtime path. Missing object fields and arrays can be created as needed. Use `[0]` to address an existing array index and `[]` as the final path segment to append, for example `$.results[]`. An indexed write such as `$.results[0]` requires that index to already exist.
 
 ## Conditions and loops
 
@@ -168,15 +168,15 @@ To repeat a step for each element at a runtime array path, use `for-each`. The c
   as: post
   config:
     method: GET
-    url: "${variables.base_url}/posts/${$.post.id}"
+    url: "${variables.base_url}/posts/${post.id}"
     response_path: "$.lastPost"
 ```
 
-The `for-each` path must resolve to an array. Each iteration runs the same step configuration, and a request failure stops the workflow.
+The `for-each` path must resolve to an array. Each iteration runs the same step configuration, and a transport or response-body read failure stops the workflow.
 
 ## Execution output and persistence
 
-SIMX prints a run ID, workflow metadata, per-step progress, request and response details, and a final status and API call count. HTTP response bodies must be valid JSON because SIMX parses every response as JSON. HTTP status codes are recorded and displayed; a non-2xx status by itself does not fail the workflow. Transport and response parsing errors are recorded on the API call, but currently do not stop the workflow or change the final status.
+SIMX prints a run ID, workflow metadata, per-step progress, and a final status and API call count. Every HTTP call is recorded in the execution context with its status and body. JSON response bodies are stored as JSON values, non-JSON bodies as strings, and empty bodies as `null`. A non-2xx status is recorded and does not fail the workflow. Transport or response-body read errors are recorded on the API call and fail the workflow; subsequent steps do not run.
 
 With `persist: true`, SIMX writes the execution context after the run starts and as calls complete to:
 
