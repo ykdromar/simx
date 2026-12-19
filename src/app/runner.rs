@@ -9,6 +9,7 @@ use crate::models::execution_context::ExecutionContext;
 use crate::models::workflow::Workflow;
 use crate::services::executor;
 use crate::logger::output as log;
+use crate::services::recorder;
 
 pub async fn run(cli: Cli) -> Result<()> {
     // 1. Load workflow YAML.
@@ -88,6 +89,10 @@ pub async fn run(cli: Cli) -> Result<()> {
     log::key_value("Run ID", &context.run_id);
     log::key_value("Status", &format!("{:?}", context.status));
     log::key_value("API Calls", &context.api_calls.len().to_string());
+    if workflow.persist {
+        let path = recorder::execution_file_path(&context.run_id)?;
+        log::key_value("Execution File", &log::file_link(&path));
+    }
 
     result
 }

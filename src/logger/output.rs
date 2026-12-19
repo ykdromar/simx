@@ -65,6 +65,22 @@ pub fn key_value(key: &str, value: &str) {
     );
 }
 
+pub fn file_link(path: &std::path::Path) -> String {
+    let path_text = path.to_string_lossy();
+    let path_uri = path_text
+        .replace('\\', "/")
+        .bytes()
+        .map(|byte| match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'/' | b':' | b'-' | b'_' | b'.' | b'~' => {
+                (byte as char).to_string()
+            }
+            _ => format!("%{:02X}", byte),
+        })
+        .collect::<String>();
+
+    format!("\x1b]8;;file://{}\x1b\\{}\x1b]8;;\x1b\\", path_uri, path_text)
+}
+
 pub fn log_step_start(step_id: &str, iteration: Option<usize>) -> Instant {
     match iteration {
         Some(i) => println!(
