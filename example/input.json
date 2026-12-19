@@ -1,0 +1,9 @@
+
+{
+  "userId": 1,
+  "postId": 1,
+  "newPost": {
+    "title": "Testing Rust Workflow Engine",
+    "body": "This is a test post created by the workflow engine."
+  }
+}
