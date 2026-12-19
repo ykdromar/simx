@@ -2,7 +2,7 @@
 name: fakeApiTest
 id: fake_api_test
 version: 1.0.0
-persist: false
+persist: true
 
 variables:
   base_url: "https://jsonplaceholder.typicode.com"
@@ -89,5 +89,5 @@ steps:
         id: "$.createdPost.id"
         title: "$.newPost.title"
         body: "$.newPost.body"
-        userId: "$.userId"
+        userId: "5000"
       response_path: "$.updatedPost"

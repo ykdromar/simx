@@ -6,7 +6,7 @@ use crate::services::resolver::{resolve_string, resolve_value, resolve_map, get_
 use anyhow::{anyhow, Result};
 use crate::api_client::api_client::{ApiClient, ApiResponse};
 use crate::services::condition_evaluator::evaluate_condition;
-use crate::logger::output::{log_request, log_response, log_step_failure, log_step_start, log_step_success};
+use crate::logger::output::{log_step_failure, log_step_start, log_step_success};
 use crate::services::recorder::persist_context;
 
 pub async fn execute_workflow(workflow: &Workflow, context: &mut ExecutionContext) -> Result<()> {
@@ -163,7 +163,7 @@ async fn execute_http_step(workflow: &Workflow, step: &WorkflowStep, context: &m
         body: body.clone(),
     };
 
-    log_request(&request_record);
+    // log_request(&request_record);
 
     let response: Result<ApiResponse> = api_client.call(
         &method, &url, query_params, headers, body
@@ -176,7 +176,7 @@ async fn execute_http_step(workflow: &Workflow, step: &WorkflowStep, context: &m
                 body: response.body.clone(),
                 headers: response.headers.clone(),
             };
-            log_response(&response_record);
+            // log_response(&response_record);
             if let Some(response_path) = &config.response_path {
                 set_path(
                     &mut context.data,
