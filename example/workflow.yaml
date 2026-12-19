@@ -47,4 +47,4 @@ steps:
       url: "${variables.base_url}/posts/${post.id}"
       headers:
         Accept: application/json
-      response_path: "$.postDetails.[${post.id}]"
+      response_path: "$.postDetails[]"
