@@ -2,6 +2,16 @@
 name = "simx"
 version = "0.1.0"
 edition = "2024"
+description = "SIMX - YAML-driven HTTP workflow engine"
+repository = "https://github.com/ykdromar/simx"
+readme = "README.md"
+license = "MIT"
+keywords = ["workflow", "http", "cli", "automation"]
+categories = ["command-line-utilities"]
+
+[[bin]]
+name = "simx"
+path = "src/main.rs"
 
 [dependencies]
 serde = { version = "1.0.229", features = ["derive"] }
@@ -13,3 +23,8 @@ yaml_serde = "0.10"
 dirs = "6"
 clap = { version = "4", features = ["derive"] }
 colored = "3"
+
+# The profile that 'dist' will build with
+[profile.dist]
+inherits = "release"
+lto = "thin"
