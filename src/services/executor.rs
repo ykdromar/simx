@@ -176,7 +176,7 @@ async fn execute_http_step(workflow: &Workflow, step: &WorkflowStep, context: &m
         &method, &url, query_params, headers, body
     ).await;
 
-    let (response_record, error_record) = match response {
+    let (response_record, error_record, request_error) = match response {
         Ok(response) => {
             let response_record = ApiResponseRecord {
                 status: response.status,
@@ -193,12 +193,13 @@ async fn execute_http_step(workflow: &Workflow, step: &WorkflowStep, context: &m
                 )?;
             }
 
-            (Some(response_record), None)
+            (Some(response_record), None, None)
         }
 
         Err(error) => {
             context.status = RunStatus::Failed;
-            (None, Some(error.to_string()))
+            let message = error.to_string();
+            (None, Some(message), Some(error))
         }
     };
 
@@ -213,6 +214,11 @@ async fn execute_http_step(workflow: &Workflow, step: &WorkflowStep, context: &m
     context.api_calls.push(api_call_record);
 
     persist_context(&workflow.persist, &context)?;
+
+    if let Some(error) = request_error {
+        context.status = RunStatus::Failed;
+        return Err(error.context(format!("Step '{}' request failed", step.name)));
+    }
 
     Ok(())
 }

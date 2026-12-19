@@ -2,7 +2,7 @@
 use reqwest::{Client, Method};
 use serde_json::Value;
 use std::collections::HashMap;
-use anyhow::Result;
+use anyhow::{Context, Result};
 
 pub struct ApiClient {
     client: Client,
@@ -32,6 +32,7 @@ impl ApiClient {
 
         // HTTP method
         let method = Method::from_bytes(method.to_uppercase().as_bytes())?;
+        let method_label = method.to_string();
 
         // Create request
         let mut request = self.client.request(method, endpoint);
@@ -54,7 +55,10 @@ impl ApiClient {
         }
 
         // Execute request
-        let response = request.send().await?;
+        let response = request
+            .send()
+            .await
+            .with_context(|| format!("HTTP request failed: {method_label} {endpoint}"))?;
 
         // Extract response
         let status = response.status().as_u16();
@@ -73,7 +77,16 @@ impl ApiClient {
                     .collect()
             );
 
-        let response_body = response.json().await?;
+        let response_bytes = response
+            .bytes()
+            .await
+            .with_context(|| format!("Failed to read HTTP {status} response body from {endpoint}"))?;
+        let response_body = if response_bytes.is_empty() {
+            Value::Null
+        } else {
+            serde_json::from_slice(&response_bytes)
+                .unwrap_or_else(|_| Value::String(String::from_utf8_lossy(&response_bytes).into_owned()))
+        };
 
         Ok(ApiResponse {
             status,
